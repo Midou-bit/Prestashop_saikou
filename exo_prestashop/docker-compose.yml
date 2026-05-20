@@ -1,0 +1,34 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_prestashop
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: prestashop_db
+      MYSQL_USER: midou
+      MYSQL_PASSWORD: midou2003
+    networks:
+      - prestashop_reseau
+
+  prestashop:
+    image: prestashop/prestashop
+    container_name: prestashop_container
+    depends_on:
+      - mysql
+    environment:
+      DB_SERVER: mysql_prestashop
+      DB_NAME: prestashop_db
+      DB_USER: midou
+      DB_PASSWD: midou2003
+      PS_INSTALL_AUTO: 1
+      PS_DOMAIN: localhost:8070
+      ADMIN_MAIL: test@test.com
+      ADMIN_PASSWD: admin123
+    ports:
+      - "8070:80"
+    networks:
+      - prestashop_reseau
+
+networks:
+  prestashop_reseau:
+    driver: bridge
