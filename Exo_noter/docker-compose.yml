@@ -1,0 +1,61 @@
+# ============================================================
+# Docker Compose – Pokédex API
+# Lancement : docker compose up --build
+# Services : mongo | api | mongo-express
+# ============================================================
+
+services:
+
+  # --- Base de données MongoDB ---
+  # Image officielle MongoDB 7, données persistées dans un volume nommé
+  mongo:
+    image: mongo:7
+    container_name: pokedex-db
+    env_file: .env
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGO_DB}   # Nom de la base créée au démarrage
+    volumes:
+      - mongo_data:/data/db                # Volume nommé pour la persistance
+    ports:
+      - "27017:27017"                      # Accès local MongoDB Compass si besoin
+    healthcheck:                           # Attend que Mongo soit prêt avant de lancer l'API
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- API Node.js (Express) ---
+  # Buildée depuis ./api/Dockerfile, hot reload via nodemon
+  api:
+    build: ./api
+    container_name: pokedex-api
+    env_file: .env
+    ports:
+      - "${API_PORT}:8000"                 # Port configurable via .env (défaut 8000)
+    volumes:
+      - ./api:/app                         # Bind mount pour le hot reload
+      - /app/node_modules                  # Évite d'écraser node_modules du conteneur
+    depends_on:
+      mongo:
+        condition: service_healthy         # Démarre seulement quand Mongo est prêt
+    restart: on-failure
+
+  # --- Interface graphique MongoDB (Bonus) ---
+  # Accessible sur http://localhost:8081
+  mongo-express:
+    image: mongo-express:latest
+    container_name: pokedex-mongo-express
+    env_file: .env
+    environment:
+      ME_CONFIG_MONGODB_SERVER: mongo               # Nom du service mongo dans le réseau Docker
+      ME_CONFIG_BASICAUTH_USERNAME: ${ME_USER}      # Login interface web
+      ME_CONFIG_BASICAUTH_PASSWORD: ${ME_PASSWORD}  # Mot de passe interface web
+    ports:
+      - "8081:8081"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+# Volume nommé : les données MongoDB survivent aux docker compose down
+volumes:
+  mongo_data:
